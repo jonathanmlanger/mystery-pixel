@@ -1,11 +1,11 @@
 // POST /api/questions: drafts quiz questions from a topic and 1-2 standards.
-// Cloudflare Pages Function. The API key comes from the ANTHROPIC_API_KEY
+// Called by src/worker.js. The API key comes from the ANTHROPIC_API_KEY
 // secret (Cloudflare dashboard, or .dev.vars locally) and never reaches the page.
 import Anthropic from '@anthropic-ai/sdk';
 import {
   LIMITS, MODEL, FriendlyError, readInput, SYSTEM_PROMPT, userPrompt,
   OUTPUT_SCHEMA, cleanQuestions, originAllowed,
-} from '../../lib/draft.mjs';
+} from '../lib/draft.mjs';
 
 const TRY_LATER = "Couldn't draft questions right now. You can type them yourself, or try again in a minute.";
 

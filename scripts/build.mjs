@@ -1,5 +1,5 @@
 // Copies only the public files into dist/, which is all Cloudflare Pages serves.
-// The API function in functions/ is deployed separately by Cloudflare and never served as a file.
+// The API code in src/ runs as the Worker and is never served as a file.
 import { rmSync, mkdirSync, cpSync } from 'node:fs';
 
 const PUBLIC = ['index.html', 'engine.js', 'samples/balloon.png', 'samples/lighthouse.png', 'samples/pine.png'];

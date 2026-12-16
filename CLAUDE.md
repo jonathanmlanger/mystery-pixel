@@ -164,7 +164,7 @@ mystery-pixel/
   engine.js            ← all sheet-building logic, browser + Node
   styles.css           (optional; can be inline)
   samples/             ← 3–4 built-in sample images (original or public-domain only)
-  functions/api/questions.js   ← AI relay
+  src/worker.js, src/questions.js, lib/draft.mjs  ← AI relay (Cloudflare Worker)
   tests/engine.test.mjs        ← Node tests
   .dev.vars            ← local API key (gitignored)
   .gitignore
@@ -194,8 +194,9 @@ mystery-pixel/
 6. **AI relay:** test locally with `wrangler pages dev`, then deploy. ✅ *2026-12-16: built. `functions/api/questions.js` (thin Cloudflare handler, official Anthropic SDK, model `claude-haiku-5-5`, structured JSON output, effort low) plus `lib/draft.mjs` (input caps, prompt, answer cleanup that matches the engine's rules, same-site Origin check). `tests/draft.test.mjs` runs 8 offline checks against a fake Claude; `npm test` runs everything. Verified in `wrangler pages dev`: wrong origin 403, GET 405, and a fake key reaches Anthropic and comes back as the calm teacher message. **Not yet done: one real draft with Jonathan's key** (`cp .dev.vars.example .dev.vars`, add the key, `npm run dev`, open http://localhost:8788). Local runs now use `npm run dev` (port 8788), which builds `dist/` first.*
 7. **Deploy:**
    - Create the public GitHub repo `mystery-pixel` and push.
-   - In Cloudflare go to Workers & Pages → Create → Pages → Connect to Git, with build command `npm run build` and output directory `dist` (only the page, engine and samples are published; `functions/` deploys as the API).
-   - Add the `ANTHROPIC_API_KEY` secret.
+   - ✅ Repo is public at github.com/jonathanmlanger/mystery-pixel (2026-12-16; school name made generic first).
+   - **It deploys as a Cloudflare Worker, not Pages** (Cloudflare's Create button now makes Workers). `wrangler.jsonc` points at `src/worker.js`, which serves `dist/` as static assets and sends `/api/questions` to `src/questions.js`. Cloudflare runs build `npm run build`, then deploy `npx wrangler deploy`, on every push to `main`. Local: `npm run dev` (wrangler dev, port 8788, reads `.dev.vars`).
+   - Add the `ANTHROPIC_API_KEY` secret in the Worker's Settings → Variables and Secrets.
 8. **Pilot:** have 1–2 colleagues build one activity before an all-staff email.
 9. **Portfolio:** add a card to jonathanlanger.com in the existing format (Problem / What I built / Result / Tools and skills), plus a README with screenshots.
 

@@ -1,7 +1,7 @@
 // Offline tests for the AI relay. No API key, no network: fetch is faked.
 import assert from 'node:assert/strict';
 import { readInput, cleanQuestions, originAllowed, userPrompt, LIMITS } from '../lib/draft.mjs';
-import { onRequestPost } from '../functions/api/questions.js';
+import { onRequestPost } from '../src/questions.js';
 import engine from '../engine.js';
 
 let passed = 0;
