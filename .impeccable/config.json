@@ -1,0 +1,24 @@
+{
+  "hook": {
+    "enabled": true,
+    "limits": {
+      "maxFindings": 5,
+      "maxChars": 8000
+    }
+  },
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-16T20:08:14.176Z",
+        "reason": "Agent: verified in 1366x657, 1440x900 and 390x844 renders; padding lives on .step-body/.step-foot and on segmented-control spans, which the static scan cannot see"
+      }
+    ]
+  }
+}

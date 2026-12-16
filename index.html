@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mystery Pixel</title>
+<meta name="description" content="Turn a picture and your review questions into a self-checking mystery picture Google Sheet. Free for teachers.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='7' height='7' rx='1.5' fill='%232A5BD7'/%3E%3Crect x='9' width='7' height='7' rx='1.5' fill='%23F2C230'/%3E%3Crect y='9' width='7' height='7' rx='1.5' fill='%2338A169'/%3E%3Crect x='9' y='9' width='7' height='7' rx='1.5' fill='%23C9CED6'/%3E%3C/svg%3E">
+<style>
+:root {
+  --ground: #F1F3F5;
+  --surface: #FFFFFF;
+  --line: #D8DCE1;
+  --line-strong: #B4BBC4;
+  --ink: #1D2125;
+  --ink-2: #55606C;
+  --accent: #2A5BD7;
+  --accent-hover: #2149B0;
+  --accent-tint: #E8EEFC;
+  --answer: #FFF6B8;
+  --ok: #1B7A35;
+  --ok-tint: #E6F4EA;
+  --bad: #B42318;
+  --warn-ink: #7A4A00;
+  --warn-tint: #FFF4D5;
+  --hidden-cell: #DCDFE4;
+  --r-panel: 12px;
+  --r-ctl: 8px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  font: 15px/1.5 var(--font);
+  color: var(--ink);
+  background: var(--ground);
+  height: 100vh;
+  min-height: 600px;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--accent-tint); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h2, h3, p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* App bar */
+.appbar { height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 24px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; letter-spacing: -0.01em; }
+.brand svg { width: 24px; height: 24px; }
+.saved { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.saved .icon { width: 16px; height: 16px; color: var(--ok); }
+.saved.error .icon { color: var(--bad); }
+
+/* Step bar */
+.steps { display: flex; justify-content: center; padding: 10px 24px; }
+.steps ol { display: flex; align-items: center; gap: 0; list-style: none; margin: 0; padding: 0; }
+.steps li { display: flex; align-items: center; }
+.steps li + li::before { content: ""; width: 48px; height: 2px; margin: 0 12px; background: var(--line-strong); border-radius: 1px; }
+.steps li.done + li::before, .steps li.done::before { background: var(--accent); }
+.step-btn { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 4px; border: 0; border-radius: 999px; background: none; cursor: pointer; color: var(--ink-2); font-weight: 500; }
+.step-btn:hover:not([aria-disabled="true"]) { background: rgba(29,33,37,.05); }
+.step-btn[aria-disabled="true"] { cursor: not-allowed; color: #66707C; }
+.step-dot { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line-strong); font-size: 13px; font-weight: 600; background: var(--surface); font-variant-numeric: tabular-nums; }
+.step-dot .icon { width: 15px; height: 15px; stroke-width: 2.5; }
+li.done .step-dot { background: var(--accent); border-color: var(--accent); color: #fff; }
+li.current .step-btn { color: var(--ink); font-weight: 600; }
+li.current .step-dot { border-color: var(--accent); color: var(--accent); }
+
+/* Workspace */
+.workspace { display: grid; grid-template-columns: minmax(400px, 540px) minmax(0, 1fr); gap: 16px; padding: 0 24px 12px; width: 100%; max-width: 1400px; margin: 0 auto; min-height: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-panel); min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.step { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.step[hidden] { display: none; }
+.step-body { flex: 1; overflow-y: auto; padding: 20px 24px 24px; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.step-foot { display: flex; align-items: center; gap: 12px; padding: 12px 24px; border-top: 1px solid var(--line); background: var(--surface); }
+.step-foot .spacer { flex: 1; }
+.foot-status { font-size: 13px; color: var(--ink-2); flex: 1; text-align: right; }
+.foot-status.bad { color: var(--bad); }
+h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.hint { color: var(--ink-2); margin-top: 4px; }
+.section { margin-top: 20px; }
+.settings { display: grid; grid-template-columns: auto minmax(160px, 1fr); gap: 28px; margin-top: 20px; align-items: start; }
+.settings fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.label { display: block; font-weight: 500; margin-bottom: 8px; }
+.label small { font-weight: 400; color: var(--ink-2); }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 20px; border-radius: 999px; border: 1px solid transparent; font-weight: 500; font-size: 14px; cursor: pointer; white-space: nowrap; transition: background-color .15s ease-out, border-color .15s ease-out; }
+.btn .icon { width: 18px; height: 18px; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-secondary { background: var(--surface); border-color: var(--line-strong); color: var(--accent); }
+.btn-secondary:hover { background: var(--accent-tint); }
+.btn-tonal { background: var(--accent-tint); color: var(--accent-hover); }
+.btn-tonal:hover { background: #DCE5FA; }
+.btn-quiet { background: none; color: var(--ink-2); padding: 0 12px; }
+.btn-quiet:hover { background: rgba(29,33,37,.05); color: var(--ink); }
+.btn[disabled], .btn[aria-disabled="true"] { background: #E5E8EC; border-color: transparent; color: #7B848F; cursor: not-allowed; }
+.btn-big { width: 100%; height: 52px; font-size: 16px; }
+.btn-big .icon { width: 20px; height: 20px; }
+.link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 500; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(42,91,215,.35); }
+.link:hover { text-decoration-color: currentColor; }
+.icon-btn { width: 36px; height: 36px; border-radius: 50%; border: 0; background: none; color: var(--ink-2); display: grid; place-items: center; cursor: pointer; flex: none; }
+.icon-btn:hover { background: rgba(29,33,37,.06); color: var(--bad); }
+
+/* Inputs */
+.input, .select, .textarea { width: 100%; border: 1px solid var(--line-strong); border-radius: var(--r-ctl); background: var(--surface); padding: 7px 10px; min-height: 38px; transition: border-color .15s ease-out, box-shadow .15s ease-out; }
+.input:hover, .select:hover, .textarea:hover { border-color: #8D96A1; }
+.input:focus, .select:focus, .textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
+.input::placeholder, .textarea::placeholder { color: #66707C; }
+.input.invalid { border-color: var(--bad); }
+.textarea { resize: none; overflow: hidden; line-height: 1.4; }
+.field { display: grid; gap: 6px; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* Step 1 */
+.drop { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 14px 16px; border: 1.5px dashed var(--line-strong); border-radius: var(--r-panel); cursor: pointer; transition: border-color .15s ease-out, background-color .15s ease-out; }
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-tint); }
+.drop:focus-within { border-color: var(--accent); }
+.drop-icon { width: 44px; height: 44px; border-radius: 50%; background: var(--accent-tint); display: grid; place-items: center; flex: none; }
+.drop .icon { width: 22px; height: 22px; color: var(--accent); }
+.drop-text { display: grid; gap: 0; }
+.drop strong { font-weight: 600; }
+.drop small { color: var(--ink-2); font-size: 13px; }
+.drop-error { color: var(--bad); font-size: 13px; margin-top: 8px; display: flex; gap: 6px; align-items: center; }
+.samples { display: flex; gap: 12px; }
+.sample { display: grid; gap: 6px; justify-items: center; padding: 6px; border: 2px solid transparent; border-radius: var(--r-ctl); background: none; cursor: pointer; font-size: 13px; color: var(--ink-2); }
+.sample img { width: 60px; height: 60px; border-radius: 6px; display: block; border: 1px solid var(--line); }
+.sample:hover { background: rgba(29,33,37,.04); }
+.sample[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); font-weight: 500; }
+.seg[hidden] { display: none; }
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px; overflow: hidden; }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; font-size: 14px; font-weight: 500; color: var(--ink-2); border-left: 1px solid var(--line-strong); }
+.seg label:first-child span { border-left: 0; }
+.seg input:checked + span { background: var(--accent-tint); color: var(--accent-hover); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 999px; }
+.seg span small { font-weight: 400; color: inherit; }
+.range-row { display: flex; align-items: center; gap: 14px; }
+.range-row input { flex: 1; accent-color: var(--accent); }
+.range-row output { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 2ch; }
+
+/* Step 2 */
+.qhead { display: flex; align-items: baseline; gap: 12px; }
+.count { margin-left: auto; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.draft-card { margin-top: 16px; padding: 16px 0 20px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); display: grid; gap: 12px; }
+.draft-card[hidden] { display: none; }
+.draft-note { font-size: 13px; color: var(--ink-2); }
+.draft-actions { display: flex; gap: 8px; align-items: center; }
+.draft-error { color: var(--bad); font-size: 13px; display: flex; gap: 6px; align-items: flex-start; }
+.q-tools { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+.q-tools .btn { padding: 0 14px; }
+.paste-table { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r-ctl); overflow: hidden; font-size: 13px; }
+.paste-table > span { padding: 6px 10px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.paste-table > span:nth-child(3n+1) { border-left: 0; }
+.paste-table > .th { border-top: 0; background: var(--ground); color: var(--ink-2); font-weight: 500; }
+.paste-table > .ex { color: #66707C; }
+.paste-table > .more { grid-column: 1 / -1; color: var(--ink-2); border-left: 0; }
+.paste-box { height: 64px; overflow: auto; white-space: pre; font-size: 13px; }
+.paste-status { font-size: 13px; display: flex; gap: 6px; align-items: flex-start; color: var(--ink-2); }
+.paste-status.ok { color: var(--ok); }
+.paste-status.warn { color: var(--warn-ink); }
+.paste-status .icon { width: 16px; height: 16px; margin-top: 1px; flex: none; }
+.qlist { list-style: none; margin: 16px 0 0; padding: 0; }
+.q { display: grid; grid-template-columns: 28px minmax(0, 1fr) 36px; gap: 4px 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.q:last-child { border-bottom: 1px solid var(--line); }
+.q.active .q-num { background: var(--accent); color: #fff; }
+.q-num { width: 26px; height: 26px; border-radius: 50%; background: #E9ECF0; display: grid; place-items: center; font-size: 13px; font-weight: 600; margin-top: 6px; font-variant-numeric: tabular-nums; transition: background-color .15s ease-out; }
+.q-main { display: grid; gap: 8px; min-width: 0; }
+.q-ans-row { display: flex; gap: 10px; align-items: center; }
+.q-ans-row .input { max-width: 240px; }
+.q-alts { display: flex; gap: 8px; }
+.q-alts[hidden] { display: none; }
+.q-alts .input { max-width: 170px; }
+.q-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.q-meta:empty { display: none; }
+.tag { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid var(--line-strong); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tag-draft { background: var(--warn-tint); border-color: transparent; color: var(--warn-ink); }
+.q-msgs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.q-msgs:empty { display: none; }
+.q-msgs li { display: flex; gap: 6px; align-items: flex-start; }
+.q-msgs .icon { width: 16px; height: 16px; margin-top: 1px; }
+.msg-error { color: var(--bad); }
+.msg-warn { color: var(--warn-ink); }
+.empty { margin-top: 20px; padding: 8px 0 4px; color: var(--ink-2); max-width: 46ch; }
+.empty strong { display: block; color: var(--ink); font-weight: 600; margin-bottom: 4px; }
+.skeleton { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 14px; }
+.skeleton li { height: 64px; border-radius: var(--r-ctl); background: linear-gradient(90deg, #EEF0F3 0%, #F6F7F9 50%, #EEF0F3 100%); background-size: 200% 100%; animation: shimmer 1.2s ease-in-out infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.add-row { margin-top: 12px; }
+
+/* Step 3 */
+.plist { list-style: none; margin: 16px 0 0; padding: 0; }
+.p { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 6px 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.p:last-child { border-bottom: 1px solid var(--line); }
+.p .q-num { margin-top: 0; }
+.p-q { align-self: center; }
+.p-ans { grid-column: 2; display: flex; gap: 12px; align-items: center; }
+.p-ans .input { max-width: 240px; background: var(--answer); border-color: #D9C96A; }
+.p-ans .input:focus { border-color: var(--accent); }
+.status { display: flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 500; }
+.status.ok { color: var(--ok); }
+.status.bad { color: var(--bad); }
+.status .icon { width: 18px; height: 18px; stroke-width: 2.25; }
+.summary { margin-top: 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 14px; color: var(--ink-2); }
+.summary strong { color: var(--ink); font-weight: 600; }
+.note { margin-top: 16px; padding: 12px 14px; border-radius: var(--r-ctl); background: #F4F6F8; font-size: 13px; color: var(--ink-2); display: flex; gap: 10px; }
+.note .icon { width: 18px; height: 18px; color: var(--ink-2); margin-top: 1px; }
+
+/* Step 4 */
+.fields { display: grid; gap: 14px; margin-top: 20px; }
+.dl-status { margin-top: 10px; font-size: 14px; display: flex; gap: 8px; align-items: center; min-height: 22px; }
+.dl-status.ok { color: var(--ok); }
+.dl-status.bad { color: var(--bad); }
+.dl-status .icon { width: 18px; height: 18px; }
+.howto { margin-top: 24px; }
+.howto h3 { font-size: 16px; font-weight: 600; }
+.howto ol { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; counter-reset: how; }
+.howto li { display: grid; grid-template-columns: 28px 1fr; gap: 8px; counter-increment: how; }
+.howto li::before { content: counter(how); width: 26px; height: 26px; border-radius: 50%; background: #E9ECF0; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+.howto b { font-weight: 600; }
+
+/* Picture panel */
+.stage-head { display: flex; align-items: center; gap: 12px; padding: 16px 20px 0; min-height: 52px; }
+.stage-head h2 { font-size: 16px; }
+.stage-head .seg { margin-left: auto; }
+.stage-head .seg span { height: 32px; padding: 0 14px; font-size: 13px; }
+.canvas-wrap { flex: 1; min-height: 0; display: grid; place-items: center; padding: 12px 20px; }
+canvas { display: block; image-rendering: pixelated; border-radius: 4px; }
+.stats { padding: 0 20px 16px; text-align: center; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.credit { padding: 4px 24px 10px; text-align: center; font-size: 12px; color: var(--ink-2); }
+
+@media (max-width: 960px) {
+  body { height: auto; display: block; }
+  .steps li + li::before { width: 16px; margin: 0 6px; }
+  .step-btn .step-label { display: none; }
+  li.current .step-label { display: inline; }
+  .workspace { grid-template-columns: 1fr; padding: 0 12px 12px; }
+  .settings { grid-template-columns: 1fr; gap: 20px; }
+  .stage { order: -1; height: 360px; }
+  .step-body { overflow: visible; }
+  .panel.work { overflow: visible; }
+  .paste-table { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .step-foot { position: sticky; bottom: 0; border-top: 0; border-radius: 0 0 var(--r-panel) var(--r-panel); box-shadow: 0 -4px 12px rgba(29,33,37,.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="9" height="9" rx="2" fill="#2A5BD7"/><rect x="13" y="2" width="9" height="9" rx="2" fill="#F2C230"/><rect x="2" y="13" width="9" height="9" rx="2" fill="#38A169"/><rect x="13" y="13" width="9" height="9" rx="2" fill="#C9CED6"/></svg>
+    Mystery Pixel
+  </div>
+  <span class="saved" id="saved" aria-live="polite"></span>
+</header>
+
+<nav class="steps" aria-label="Steps"><ol id="stepbar"></ol></nav>
+
+<main class="workspace">
+  <section class="panel work" aria-label="Activity builder">
+
+    <!-- Step 1: Picture -->
+    <div class="step" data-step="1">
+      <div class="step-body">
+        <h2>Choose a picture</h2>
+        <p class="hint">Simple pictures with big, bold shapes turn out best.</p>
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept="image/*" class="sr-only">
+          <span class="drop-icon"><svg class="icon" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
+          <span class="drop-text">
+            <span><strong>Drop a picture here</strong> or <span class="link">choose a file</span></span>
+            <small>JPG or PNG. Use pictures you have the right to share.</small>
+          </span>
+        </label>
+        <p class="drop-error" id="dropError" hidden></p>
+        <div class="section">
+          <span class="label">Or try one of ours</span>
+          <div class="samples" id="samples"></div>
+        </div>
+        <div class="settings">
+        <fieldset>
+          <legend class="label">Detail</legend>
+          <div class="seg" id="detail">
+            <label><input type="radio" name="detail" value="24"><span>Simple <small>24</small></span></label>
+            <label><input type="radio" name="detail" value="32"><span>Medium <small>32</small></span></label>
+            <label><input type="radio" name="detail" value="40"><span>Detailed <small>40</small></span></label>
+          </div>
+        </fieldset>
+        <div>
+          <label class="label" for="colors">Colors</label>
+          <div class="range-row" style="height:36px"><input type="range" id="colors" min="6" max="12" step="1"><output id="colorsOut" for="colors"></output></div>
+        </div>
+        </div>
+      </div>
+      <div class="step-foot">
+        <span class="spacer"></span>
+        <button class="btn btn-primary" data-go="2">Next: Questions <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+    </div>
+
+    <!-- Step 2: Questions -->
+    <div class="step" data-step="2" hidden>
+      <div class="step-body" id="qbody">
+        <div class="qhead"><h2>Questions</h2><span class="count" id="qcount"></span></div>
+        <p class="hint">Each question reveals one numbered part of the picture. Short, exact answers work best: one word or a number.</p>
+        <div class="q-tools">
+          <button class="btn btn-tonal" id="draftToggle" aria-expanded="false" aria-controls="draftCard">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3zM14 8l2 2"/></svg>
+            Draft questions from a standard
+          </button>
+          <button class="btn btn-tonal" id="pasteToggle" aria-expanded="false" aria-controls="pasteCard">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/></svg>
+            Paste from a sheet
+          </button>
+        </div>
+        <form class="draft-card" id="draftCard" hidden novalidate>
+          <div class="field"><label class="label" for="dTopic" style="margin:0">Topic</label><input class="input" id="dTopic" maxlength="300" placeholder="Ratios and proportions" required></div>
+          <div class="field">
+            <span class="label" style="margin:0">Standards <small>(1 or 2, optional)</small></span>
+            <div class="field-row">
+              <input class="input" id="dStd1" maxlength="500" aria-label="Standard 1" placeholder="7.RP.A.2 or paste its wording">
+              <input class="input" id="dStd2" maxlength="500" aria-label="Standard 2" placeholder="Second standard">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label class="label" for="dGrade" style="margin:0">Grade</label><select class="select" id="dGrade"><option value="6">6th grade</option><option value="7">7th grade</option><option value="8">8th grade</option></select></div>
+            <div class="field"><label class="label" for="dCount" style="margin:0">How many</label><select class="select" id="dCount"></select></div>
+          </div>
+          <div class="field"><label class="label" for="dNotes" style="margin:0">Notes <small>(optional)</small></label><input class="input" id="dNotes" maxlength="300" placeholder="Include word problems; avoid fractions"></div>
+          <p class="draft-note">Pasting the standard's wording works best. Drafts can be wrong, so check each one before students see it.</p>
+          <p class="draft-error" id="draftError" hidden></p>
+          <div class="draft-actions">
+            <button class="btn btn-primary" type="submit" id="draftGo">Draft questions</button>
+            <button class="btn btn-quiet" type="button" id="draftCancel">Cancel</button>
+          </div>
+        </form>
+        <form class="draft-card" id="pasteCard" hidden novalidate>
+          <p class="draft-note">Copy rows from Google Sheets, Excel or a Docs table, in this order:</p>
+          <div class="paste-table" id="pastePreview" aria-live="polite"></div>
+          <textarea class="textarea paste-box" id="pasteBox" aria-label="Paste your rows here" placeholder="Paste here" spellcheck="false"></textarea>
+          <p class="paste-status" id="pasteStatus" hidden></p>
+          <div class="draft-actions">
+            <button class="btn btn-primary" type="submit" id="pasteGo" disabled>Add questions</button>
+            <button class="btn btn-quiet" type="button" id="pasteCancel">Cancel</button>
+          </div>
+        </form>
+        <ol class="qlist" id="qlist"></ol>
+        <ul class="skeleton" id="skeleton" hidden aria-label="Drafting questions"><li></li><li></li><li></li></ul>
+        <div class="empty" id="qempty" hidden>
+          <strong>No questions yet</strong>
+          Start with 10 to 15 short questions. One-word answers work best.
+        </div>
+        <div class="add-row"><button class="btn btn-secondary" id="addQ"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add a question</button></div>
+      </div>
+      <div class="step-foot">
+        <button class="btn btn-quiet" data-go="1"><svg class="icon" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back</button>
+        <span class="foot-status" id="qstatus" aria-live="polite"></span>
+        <button class="btn btn-primary" data-go="3">Next: Try it <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+    </div>
+
+    <!-- Step 3: Try it -->
+    <div class="step" data-step="3" hidden>
+      <div class="step-body">
+        <h2>Try it like a student</h2>
+        <p class="hint">Type answers the way a student would. Right answers fill in their part of the picture. Capitals and extra spaces are forgiven, just like in the sheet.</p>
+        <ol class="plist" id="plist"></ol>
+        <div class="summary"><span id="psummary"></span><button class="link" id="pclear">Clear my answers</button></div>
+        <p class="note"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>Students can't find the answers by unhiding tabs or reading formulas: the sheet stores only scrambled numbers. A student who writes code could work them out, so use it for practice and review, not tests.</span></p>
+      </div>
+      <div class="step-foot">
+        <button class="btn btn-quiet" data-go="2"><svg class="icon" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back</button>
+        <span class="spacer"></span>
+        <button class="btn btn-primary" data-go="4">Next: Download <svg class="icon" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+    </div>
+
+    <!-- Step 4: Download -->
+    <div class="step" data-step="4" hidden>
+      <div class="step-body">
+        <h2>Download your activity</h2>
+        <p class="hint">This is what students see at the top of their sheet.</p>
+        <div class="fields">
+          <div class="field"><label class="label" for="title" style="margin:0">Title</label><input class="input" id="title" maxlength="80" placeholder="Mystery Picture"></div>
+          <div class="field"><label class="label" for="instr" style="margin:0">Instructions for students</label><input class="input" id="instr" maxlength="160"></div>
+          <div class="field"><label class="label" for="stdLine" style="margin:0">Standards line <small>(optional)</small></label><input class="input" id="stdLine" maxlength="80" placeholder="Practices: 7.RP.A.2"></div>
+        </div>
+        <div class="section">
+          <button class="btn btn-primary btn-big" id="download"><svg class="icon" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>Download my activity</button>
+          <p class="dl-status" id="dlStatus" aria-live="polite"></p>
+        </div>
+        <div class="howto">
+          <h3>Then, in Google</h3>
+          <ol>
+            <li><span>Open <b>Google Drive</b> and drag the file in, or use <b>New</b> → <b>File upload</b>.</span></li>
+            <li><span>Double-click the file, then choose <b>File</b> → <b>Save as Google Sheets</b>.</span></li>
+            <li><span>In <b>Google Classroom</b>, attach that Sheet to an assignment and pick <b>Make a copy for each student</b>.</span></li>
+          </ol>
+        </div>
+      </div>
+      <div class="step-foot">
+        <button class="btn btn-quiet" data-go="3"><svg class="icon" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back</button>
+        <span class="spacer"></span>
+        <button class="btn btn-secondary" id="startOver">Start a new activity</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel stage" aria-label="Picture preview">
+    <div class="stage-head">
+      <h2 id="stageTitle">Preview</h2>
+      <div class="seg" id="viewToggle" hidden>
+        <label><input type="radio" name="view" value="picture"><span>Picture</span></label>
+        <label><input type="radio" name="view" value="parts"><span>Parts</span></label>
+      </div>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap"><canvas id="canvas" role="img" aria-label="Pixel picture preview"></canvas></div>
+    <p class="stats" id="stats"></p>
+  </section>
+</main>
+
+<footer class="credit">Made by Jonathan Langer · Free for teachers · Your picture and questions stay on this computer. Only what you type into “Draft questions from a standard” is sent to the AI.</footer>
+
+<script src="engine.js"></script>
+<script>
+(() => {
+'use strict';
+const MP = window.MysteryPixel;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const KEY = 'mystery-pixel-draft-v1';
+const MAX_Q = 20;
+const DEFAULT_INSTR = 'Type each answer in a yellow box. Right answers reveal part of the picture!';
+const SAMPLES = [
+  { id: 'balloon', name: 'Balloon', src: 'samples/balloon.png' },
+  { id: 'lighthouse', name: 'Lighthouse', src: 'samples/lighthouse.png' },
+  { id: 'pine', name: 'Pine tree', src: 'samples/pine.png' },
+];
+const STEPS = ['Picture', 'Questions', 'Try it', 'Download'];
+const EXCELJS = { src: 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js', integrity: 'sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz' };
+
+const ICON = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  trash: '<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>',
+  error: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>',
+  warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>',
+  cloud: '<path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 9a4.5 4.5 0 0 1 .5 9z"/><path d="M9.5 13.5l2 2 3.5-3.5"/>',
+  cloudOff: '<path d="M7 18a4 4 0 0 1-.5-8A5.5 5.5 0 0 1 17 9a4.5 4.5 0 0 1 .5 9z"/><path d="M10 11l4 4M14 11l-4 4"/>',
+};
+const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
+
+// ------------------------------------------------------------ state --
+function freshState() {
+  return {
+    step: 1,
+    image: { kind: 'sample', id: 'balloon', name: 'Balloon', dataURL: null },
+    detail: 32,
+    colors: 8,
+    seed: Math.floor(Math.random() * 1e9),
+    view: 'parts',
+    questions: [],
+    draft: { topic: '', std1: '', std2: '', grade: '7', count: '10', notes: '' },
+    practice: [],
+    title: '',
+    instructions: DEFAULT_INSTR,
+    standardsLine: '',
+  };
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.image && Array.isArray(s.questions)) return Object.assign(freshState(), s);
+  } catch (e) { /* storage blocked or corrupt: start fresh */ }
+  return null;
+}
+let state = load() || freshState();
+let saveTimer = null;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      $('#saved').className = 'saved';
+      $('#saved').innerHTML = icon('cloud') + 'Saved on this computer';
+    } catch (e) {
+      $('#saved').className = 'saved error';
+      $('#saved').innerHTML = icon('cloudOff') + "Can't save in this browser. Keep this tab open.";
+    }
+  }, 300);
+}
+
+// Runtime-only things (not saved).
+const rt = { img: null, grid: null, regions: null, regionsKey: '', labels: [], puzzle: null, active: null, revealAt: [], anim: 0, showAll: false, undo: null };
+
+const qInput = () => state.questions.map((q) => ({ text: q.text, answer: q.answer, alsoAccept: q.alts }));
+const validation = () => MP.validateQuestions(qInput());
+function invalidate() { rt.puzzle = null; }
+
+// ------------------------------------------------------------ image --
+function loadImg(src) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error('unreadable'));
+    im.src = src;
+  });
+}
+function toImageData(im) {
+  const max = 160;
+  const scale = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+  const w = Math.max(1, Math.round(im.naturalWidth * scale));
+  const h = Math.max(1, Math.round(im.naturalHeight * scale));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(im, 0, 0, w, h);
+  return { data: ctx.getImageData(0, 0, w, h), dataURL: c.toDataURL('image/png') };
+}
+async function loadCurrentImage() {
+  const src = state.image.kind === 'upload' && state.image.dataURL
+    ? state.image.dataURL
+    : (SAMPLES.find((s) => s.id === state.image.id) || SAMPLES[0]).src;
+  rt.img = toImageData(await loadImg(src)).data;
+  rebuildGrid();
+}
+function rebuildGrid() {
+  rt.grid = MP.imageToGrid(rt.img, { detail: state.detail, colors: state.colors });
+  rt.regionsKey = '';
+  invalidate();
+  ensureRegions();
+  draw();
+}
+function ensureRegions() {
+  const n = Math.max(1, state.questions.length);
+  const key = `${rt.grid.width}x${rt.grid.height}:${n}:${state.seed}`;
+  if (key === rt.regionsKey) return;
+  rt.regionsKey = key;
+  rt.regions = MP.makeRegions(rt.grid.width, rt.grid.height, n, state.seed);
+  // Label spot for each region: the cell closest to its centre.
+  const W = rt.grid.width;
+  rt.labels = Array.from({ length: n }, (_, q) => {
+    let sx = 0, sy = 0, c = 0;
+    rt.regions.forEach((r, i) => { if (r === q) { sx += i % W; sy += Math.floor(i / W); c++; } });
+    const cx = sx / c, cy = sy / c;
+    let best = 0, bd = Infinity;
+    rt.regions.forEach((r, i) => {
+      if (r !== q) return;
+      const d = (i % W - cx) ** 2 + (Math.floor(i / W) - cy) ** 2;
+      if (d < bd) { bd = d; best = i; }
+    });
+    return { x: best % W + 0.5, y: Math.floor(best / W) + 0.5 };
+  });
+  invalidate();
+}
+
+async function useFile(file) {
+  const err = $('#dropError');
+  err.hidden = true;
+  if (!file) return;
+  if (!/^image\//.test(file.type)) return showDropError("That file isn't a picture. Try a JPG or PNG.");
+  const url = URL.createObjectURL(file);
+  try {
+    const out = toImageData(await loadImg(url));
+    state.image = { kind: 'upload', id: null, name: file.name, dataURL: out.dataURL };
+    rt.img = out.data;
+    rebuildGrid();
+    renderSamples();
+    save();
+  } catch (e) {
+    showDropError("That picture couldn't be opened. Try saving it as a JPG or PNG first.");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+function showDropError(msg) {
+  const err = $('#dropError');
+  err.innerHTML = icon('error') + esc(msg);
+  err.hidden = false;
+}
+
+// ------------------------------------------------------------ drawing --
+const canvas = $('#canvas');
+const ctx = canvas.getContext('2d');
+function hexRgb(h) { return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
+
+function mode() {
+  if (state.step === 1) return 'picture';
+  if (state.step === 2) return state.questions.length ? state.view : 'picture';
+  if (state.step === 3) return 'practice';
+  return 'picture';
+}
+
+function draw() {
+  if (!rt.grid) return;
+  const { width: W, height: H, palette, pixels } = rt.grid;
+  const wrap = $('#canvasWrap');
+  const cs = getComputedStyle(wrap);
+  const availW = wrap.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const availH = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const cell = Math.max(4, Math.min(22, Math.floor(Math.min(availW / W, availH / H))));
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.width = cell * W + 'px';
+  canvas.style.height = cell * H + 'px';
+  canvas.width = Math.round(cell * W * dpr);
+  canvas.height = Math.round(cell * H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, 0, cell * W, cell * H);
+
+  const m = mode();
+  const gap = cell >= 8 ? 1 : 0;
+  const rgb = palette.map(hexRgb);
+  const hidden = hexRgb('DCDFE4');
+  const now = performance.now();
+  let animating = false;
+  let revealed = null;
+  if (m === 'practice') revealed = practiceValues();
+
+  for (let i = 0; i < pixels.length; i++) {
+    const x = i % W, y = Math.floor(i / W);
+    let c = rgb[pixels[i]];
+    if (m === 'practice') {
+      const v = revealed[i];
+      const q = rt.regions[i];
+      if (!v) c = hidden;
+      else {
+        const t0 = rt.revealAt[q] || 0;
+        const p = Math.min(1, (now - t0) / 260);
+        if (p < 1) animating = true;
+        const e = 1 - Math.pow(1 - p, 3);
+        const col = rgb[v - 1];
+        c = hidden.map((h, k) => Math.round(h + (col[k] - h) * e));
+      }
+    }
+    ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+    ctx.fillRect(x * cell, y * cell, cell - gap, cell - gap);
+  }
+
+  if (m === 'parts') {
+    if (rt.active != null) {
+      ctx.fillStyle = 'rgba(255,255,255,0.62)';
+      for (let i = 0; i < pixels.length; i++) {
+        if (rt.regions[i] !== rt.active) ctx.fillRect((i % W) * cell, Math.floor(i / W) * cell, cell, cell);
+      }
+    }
+    ctx.strokeStyle = '#1D2125';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'square';
+    ctx.beginPath();
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const r = rt.regions[y * W + x];
+      if (x < W - 1 && rt.regions[y * W + x + 1] !== r) { ctx.moveTo((x + 1) * cell - gap / 2, y * cell); ctx.lineTo((x + 1) * cell - gap / 2, (y + 1) * cell); }
+      if (y < H - 1 && rt.regions[(y + 1) * W + x] !== r) { ctx.moveTo(x * cell, (y + 1) * cell - gap / 2); ctx.lineTo((x + 1) * cell, (y + 1) * cell - gap / 2); }
+    }
+    ctx.stroke();
+    ctx.font = `600 12px ${getComputedStyle(document.body).fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    rt.labels.forEach((l, q) => {
+      const label = String(q + 1);
+      const w = label.length > 1 ? 24 : 20, h = 20;
+      const cx = l.x * cell, cy = l.y * cell;
+      const on = q === rt.active;
+      ctx.fillStyle = on ? '#2A5BD7' : '#FFFFFF';
+      ctx.strokeStyle = on ? '#2A5BD7' : '#1D2125';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.roundRect(cx - w / 2, cy - h / 2, w, h, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = on ? '#FFFFFF' : '#1D2125';
+      ctx.fillText(label, cx, cy + 0.5);
+    });
+  }
+
+  const n = palette.length;
+  const parts = state.questions.length;
+  $('#stats').textContent = `${W} × ${H} squares · ${n} colors` + (parts && state.step > 1 ? ` · ${parts} part${parts === 1 ? '' : 's'}` : '');
+  canvas.setAttribute('aria-label', m === 'practice' ? 'Picture as students see it while answering' : `Pixel picture, ${W} by ${H} squares`);
+  if (animating) { cancelAnimationFrame(rt.anim); rt.anim = requestAnimationFrame(draw); }
+}
+new ResizeObserver(() => draw()).observe($('#canvasWrap'));
+
+// ------------------------------------------------------------ steps --
+function canReach(step) {
+  if (step <= 2) return true;
+  return state.questions.length > 0 && validation().ok;
+}
+function renderStepbar() {
+  $('#stepbar').innerHTML = STEPS.map((name, i) => {
+    const n = i + 1;
+    const cls = n < state.step ? 'done' : n === state.step ? 'current' : '';
+    const reach = canReach(n);
+    return `<li class="${cls}"><button class="step-btn" data-go="${n}" ${n === state.step ? 'aria-current="step"' : ''} ${reach ? '' : 'aria-disabled="true" title="Finish your questions first"'}>
+      <span class="step-dot">${n < state.step ? icon('check') : n}</span><span class="step-label">${name}</span></button></li>`;
+  }).join('');
+}
+function goTo(step) {
+  if (step > 2 && !canReach(step)) {
+    rt.showAll = true;
+    if (state.step !== 2) { state.step = 2; renderAll(); }
+    refreshQuestions();
+    const first = $('.q .msg-error');
+    const status = $('#qstatus');
+    status.className = 'foot-status bad';
+    status.textContent = state.questions.length ? 'Fix the questions marked in red to continue.' : 'Add at least one question to continue.';
+    if (first) first.closest('.q').querySelector('textarea, input').focus();
+    return;
+  }
+  state.step = step;
+  if (step >= 3) ensurePuzzle();
+  renderAll();
+  save();
+  const panel = $(`.step[data-step="${step}"] .step-body`);
+  if (panel) panel.scrollTop = 0;
+}
+function renderAll() {
+  $$('.step').forEach((el) => { el.hidden = +el.dataset.step !== state.step; });
+  renderStepbar();
+  $('#stageTitle').textContent = ['Preview', 'Picture parts', 'What students see', 'The hidden picture'][state.step - 1];
+  $('#viewToggle').hidden = !(state.step === 2 && state.questions.length);
+  if (state.step === 2) renderQuestions();
+  if (state.step === 3) renderPractice();
+  if (state.step === 4) fillDownload();
+  draw();
+}
+document.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]');
+  if (go && go.getAttribute('aria-disabled') !== 'true') goTo(+go.dataset.go);
+  else if (go) goTo(+go.dataset.go); // shows what to fix
+});
+
+// ------------------------------------------------------------ step 1 --
+function renderSamples() {
+  $('#samples').innerHTML = SAMPLES.map((s) => `<button class="sample" data-sample="${s.id}" aria-pressed="${state.image.kind === 'sample' && state.image.id === s.id}">
+    <img src="${s.src}" alt="">${esc(s.name)}</button>`).join('');
+}
+$('#samples').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-sample]');
+  if (!b) return;
+  const s = SAMPLES.find((x) => x.id === b.dataset.sample);
+  state.image = { kind: 'sample', id: s.id, name: s.name, dataURL: null };
+  $('#dropError').hidden = true;
+  renderSamples();
+  await loadCurrentImage();
+  save();
+});
+$('#file').addEventListener('change', (e) => useFile(e.target.files[0]));
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => useFile(e.dataTransfer.files[0]));
+$('#detail').addEventListener('change', (e) => { state.detail = +e.target.value; rebuildGrid(); save(); });
+$('#colors').addEventListener('input', (e) => {
+  state.colors = +e.target.value;
+  $('#colorsOut').textContent = state.colors;
+  rebuildGrid();
+  save();
+});
+
+// ------------------------------------------------------------ step 2 --
+function newQuestion(extra) {
+  return Object.assign({ text: '', answer: '', alts: ['', ''], showAlts: false, standard: '', draft: false, touched: false }, extra);
+}
+function renderQuestions() {
+  const list = $('#qlist');
+  list.innerHTML = state.questions.map((q, i) => `
+    <li class="q" data-i="${i}">
+      <span class="q-num" aria-hidden="true">${i + 1}</span>
+      <div class="q-main">
+        <textarea class="textarea" rows="1" data-f="text" aria-label="Question ${i + 1}" placeholder="Type a question" maxlength="200">${esc(q.text)}</textarea>
+        <div class="q-ans-row">
+          <input class="input" data-f="answer" aria-label="Answer to question ${i + 1}" placeholder="Answer" maxlength="60" value="${esc(q.answer)}" autocomplete="off" spellcheck="false">
+          ${q.showAlts ? '' : '<button class="link" data-act="alts">+ Also accept</button>'}
+        </div>
+        <div class="q-alts" ${q.showAlts ? '' : 'hidden'}>
+          <input class="input" data-f="alt0" aria-label="Also accept, question ${i + 1}" placeholder="Also accept" maxlength="60" value="${esc(q.alts[0])}" autocomplete="off" spellcheck="false">
+          <input class="input" data-f="alt1" aria-label="Also accept (second), question ${i + 1}" placeholder="Also accept" maxlength="60" value="${esc(q.alts[1])}" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="q-meta">${q.standard ? `<span class="tag" title="Standard">${esc(q.standard)}</span>` : ''}${q.draft ? '<span class="tag tag-draft">Draft: check this</span><button class="link" data-act="keep">Looks good</button>' : ''}</div>
+        <ul class="q-msgs"></ul>
+      </div>
+      <button class="icon-btn" data-act="del" aria-label="Delete question ${i + 1}">${icon('trash')}</button>
+    </li>`).join('');
+  $$('#qlist textarea').forEach(grow);
+  refreshQuestions();
+  $('#viewToggle').hidden = !(state.step === 2 && state.questions.length);
+  ensureRegions();
+  draw();
+}
+function grow(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }
+function refreshQuestions() {
+  const n = state.questions.length;
+  const v = validation();
+  $('#qcount').textContent = `${n} of 20`;
+  $('#qempty').hidden = n > 0 || !$('#skeleton').hidden;
+  $('#addQ').disabled = n >= MAX_Q;
+  $('#addQ').title = n >= MAX_Q ? 'One picture holds up to 20 questions' : '';
+  $$('#qlist .q').forEach((li) => {
+    const i = +li.dataset.i;
+    const q = state.questions[i];
+    const r = v.perQuestion[i];
+    // "Empty" errors wait until the teacher tries to continue, so messages never
+    // pop in (and shift the page) just because focus moved to another button.
+    const showErr = rt.showAll;
+    const msgs = [
+      ...(showErr ? r.errors.map((m) => ['error', m]) : r.errors.filter((m) => !/empty/.test(m)).map((m) => ['error', m])),
+      ...r.warnings.map((m) => ['warn', m]),
+    ];
+    li.querySelector('.q-msgs').innerHTML = msgs.map(([k, m]) => `<li class="msg-${k}">${icon(k)}<span>${esc(m.replace('Answer is empty.', 'Add an answer.').replace('Question text is empty.', 'Add the question.'))}</span></li>`).join('');
+    li.querySelector('[data-f="answer"]').classList.toggle('invalid', msgs.some(([k]) => k === 'error'));
+  });
+  const status = $('#qstatus');
+  if (rt.undo) return;
+  status.className = 'foot-status';
+  const errs = v.perQuestion.filter((r) => r.errors.length).length;
+  status.textContent = !n ? '' : errs && rt.showAll ? `${errs} question${errs === 1 ? '' : 's'} to fix` : n < 5 ? '5 to 20 questions works best' : '';
+  renderStepbar();
+}
+const qlist = $('#qlist');
+qlist.addEventListener('input', (e) => {
+  const li = e.target.closest('.q');
+  if (!li) return;
+  const q = state.questions[+li.dataset.i];
+  const f = e.target.dataset.f;
+  if (f === 'text') { q.text = e.target.value; grow(e.target); }
+  else if (f === 'answer') q.answer = e.target.value;
+  else if (f === 'alt0' || f === 'alt1') q.alts[+f.slice(3)] = e.target.value;
+  if (q.draft) { q.draft = false; li.querySelector('.q-meta').innerHTML = q.standard ? `<span class="tag">${esc(q.standard)}</span>` : ''; }
+  invalidate();
+  refreshQuestions();
+  save();
+});
+qlist.addEventListener('focusout', (e) => {
+  if (!qlist.contains(e.relatedTarget)) setActive(null);
+});
+qlist.addEventListener('focusin', (e) => { const li = e.target.closest('.q'); if (li) setActive(+li.dataset.i); });
+qlist.addEventListener('mouseover', (e) => { const li = e.target.closest('.q'); if (li && !qlist.contains(document.activeElement)) setActive(+li.dataset.i); });
+qlist.addEventListener('mouseleave', () => { if (!qlist.contains(document.activeElement)) setActive(null); });
+function setActive(i) {
+  if (rt.active === i) return;
+  rt.active = i;
+  $$('#qlist .q').forEach((li) => li.classList.toggle('active', +li.dataset.i === i));
+  draw();
+}
+qlist.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const li = b.closest('.q');
+  const i = +li.dataset.i;
+  const q = state.questions[i];
+  if (b.dataset.act === 'alts') { q.showAlts = true; renderQuestions(); $(`.q[data-i="${i}"] [data-f="alt0"]`).focus(); }
+  if (b.dataset.act === 'keep') { q.draft = false; renderQuestions(); }
+  if (b.dataset.act === 'del') {
+    const removed = state.questions.splice(i, 1)[0];
+    rt.undo = { q: removed, i };
+    rt.active = null;
+    invalidate();
+    renderQuestions();
+    showUndo(i);
+  }
+  save();
+});
+function showUndo(i) {
+  const status = $('#qstatus');
+  status.className = 'foot-status';
+  status.innerHTML = `Question ${i + 1} deleted. <button class="link" id="undoBtn">Undo</button>`;
+  $('#undoBtn').onclick = () => {
+    state.questions.splice(rt.undo.i, 0, rt.undo.q);
+    rt.undo = null;
+    invalidate();
+    renderQuestions();
+    save();
+  };
+  clearTimeout(rt.undoTimer);
+  rt.undoTimer = setTimeout(() => { rt.undo = null; refreshQuestions(); }, 8000);
+}
+$('#addQ').addEventListener('click', () => {
+  if (state.questions.length >= MAX_Q) return;
+  rt.undo = null;
+  state.questions.push(newQuestion());
+  invalidate();
+  renderQuestions();
+  $(`.q[data-i="${state.questions.length - 1}"] textarea`).focus();
+  save();
+});
+$('#viewToggle').addEventListener('change', (e) => { state.view = e.target.value; draw(); save(); });
+
+// Drafting from standards (step 6 adds the server function at /api/questions).
+const dFields = { dTopic: 'topic', dStd1: 'std1', dStd2: 'std2', dGrade: 'grade', dCount: 'count', dNotes: 'notes' };
+$('#dCount').innerHTML = [5, 8, 10, 12, 15, 20].map((n) => `<option value="${n}">${n} questions</option>`).join('');
+$('#draftToggle').addEventListener('click', () => {
+  const card = $('#draftCard');
+  card.hidden = !card.hidden;
+  if (!card.hidden) closePaste();
+  $('#draftToggle').setAttribute('aria-expanded', String(!card.hidden));
+  if (!card.hidden) $('#dTopic').focus();
+});
+$('#draftCancel').addEventListener('click', () => { $('#draftCard').hidden = true; $('#draftToggle').setAttribute('aria-expanded', 'false'); $('#draftToggle').focus(); });
+Object.entries(dFields).forEach(([id, k]) => $('#' + id).addEventListener('input', (e) => { state.draft[k] = e.target.value; save(); }));
+$('#draftCard').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('#draftError');
+  err.hidden = true;
+  const d = state.draft;
+  if (!d.topic.trim()) {
+    err.innerHTML = icon('error') + '<span>Add a topic first, like "Ratios and proportions".</span>';
+    err.hidden = false;
+    $('#dTopic').focus();
+    return;
+  }
+  const room = MAX_Q - state.questions.filter((q) => q.text.trim() || q.answer.trim()).length;
+  if (room <= 0) {
+    err.innerHTML = icon('error') + '<span>You already have 20 questions, the most one picture can hold.</span>';
+    err.hidden = false;
+    return;
+  }
+  const go = $('#draftGo');
+  go.disabled = true;
+  go.textContent = 'Drafting…';
+  $('#skeleton').hidden = false;
+  $('#qempty').hidden = true;
+  try {
+    const res = await fetch('/api/questions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        topic: d.topic.trim(),
+        standards: [d.std1, d.std2].map((s) => s.trim()).filter(Boolean),
+        notes: d.notes.trim(),
+        grade: +d.grade,
+        count: Math.min(+d.count, room),
+      }),
+    });
+    const body = await res.json().catch(() => null);
+    if (!res.ok || !body) throw new Error((body && body.error) || 'failed');
+    const items = (Array.isArray(body) ? body : body.questions || []).slice(0, room);
+    if (!items.length) throw new Error('No questions came back. Try a more specific topic.');
+    state.questions = state.questions.filter((q) => q.text.trim() || q.answer.trim());
+    items.forEach((it) => {
+      const answers = (it.answers || []).map(String);
+      state.questions.push(newQuestion({
+        text: String(it.q || ''),
+        answer: answers[0] || '',
+        alts: [answers[1] || '', answers[2] || ''],
+        showAlts: answers.length > 1,
+        standard: String(it.standard || '').slice(0, 40),
+        draft: true,
+      }));
+    });
+    if (!state.standardsLine) {
+      const codes = [d.std1, d.std2].map((s) => s.trim()).filter((s) => s && s.length <= 24);
+      if (codes.length) state.standardsLine = 'Practices: ' + codes.join(', ');
+    }
+    $('#draftCard').hidden = true;
+    $('#draftToggle').setAttribute('aria-expanded', 'false');
+    invalidate();
+    renderQuestions();
+    save();
+  } catch (ex) {
+    const msg = ex && ex.message && ex.message !== 'failed' && !/fetch|JSON|network/i.test(ex.message)
+      ? ex.message
+      : "Couldn't draft questions right now. You can type them yourself, or try again in a minute.";
+    err.innerHTML = icon('error') + `<span>${esc(msg)}</span>`;
+    err.hidden = false;
+  } finally {
+    go.disabled = false;
+    go.textContent = 'Draft questions';
+    $('#skeleton').hidden = true;
+    refreshQuestions();
+  }
+});
+
+// Paste from a spreadsheet. Spreadsheets copy cells as tab-separated rows;
+// a cell with a line break or quote comes wrapped in "quotes".
+function parseCells(text) {
+  text = text.replace(/\r\n?/g, '\n');
+  const rows = [];
+  let row = [], cell = '', quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"' && cell === '') quoted = true;
+    else if (c === '\t') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (quoted) return text.split('\n').map((r) => r.split('\t')); // unbalanced quote: read it plainly
+  row.push(cell);
+  rows.push(row);
+  return rows;
+}
+function readPasted(text) {
+  let rows = parseCells(text)
+    .map((r) => r.map((c) => c.replace(/\s+/g, ' ').trim()))
+    .filter((r) => r.some(Boolean));
+  const columns = rows.some((r) => r.filter(Boolean).length > 1);
+  // Skip a header row like "Question | Answer".
+  if (rows.length && rows[0].some((c) => /^(answers?|correct answer|key|definition|back)$/i.test(c))) rows = rows.slice(1);
+  // Drop a numbering column (1, 2, 3 or 1. 2. 3.).
+  if (rows.length && rows.every((r) => r.length > 2 && /^#?\d{1,2}[.)]?$/.test(r[0]))) rows = rows.map((r) => r.slice(1));
+  const items = rows
+    .map((r) => { const [text = '', answer = '', ...alts] = r; return { text, answer, alts: alts.filter(Boolean).slice(0, 2) }; })
+    .filter((it) => it.text || it.answer);
+  return { items, columns };
+}
+const PASTE_EXAMPLE = [['What is 7 \u00d7 8?', '56', ''], ['Half of 1, as a decimal?', '0.5', '1/2']];
+function renderPaste() {
+  const room = MAX_Q - state.questions.filter((q) => q.text.trim() || q.answer.trim()).length;
+  const raw = $('#pasteBox').value;
+  const { items, columns } = raw.trim() ? readPasted(raw) : { items: [], columns: true };
+  const shown = items.length ? items.slice(0, 2).map((it) => [it.text, it.answer, it.alts.join(', ')]) : PASTE_EXAMPLE;
+  const cell = (t, cls) => `<span class="${cls}" title="${esc(t)}">${esc(t) || '&nbsp;'}</span>`;
+  $('#pastePreview').innerHTML =
+    ['Question', 'Answer', 'Also accept'].map((h) => `<span class="th">${h}</span>`).join('') +
+    shown.map((r) => r.map((t) => cell(t, items.length ? '' : 'ex')).join('')).join('') +
+    (items.length > 2 ? `<span class="more">+ ${items.length - 2} more</span>` : '');
+  const st = $('#pasteStatus');
+  const say = (kind, msg) => { st.className = 'paste-status ' + kind; st.innerHTML = (kind === 'ok' ? icon('check') : icon('warn')) + `<span>${esc(msg)}</span>`; st.hidden = false; };
+  st.hidden = true;
+  const n = Math.min(items.length, Math.max(room, 0));
+  if (raw.trim() && !columns) say('warn', 'Answers need their own column. Copy the cells from a spreadsheet or table.');
+  else if (items.length && room <= 0) say('warn', 'You already have 20 questions, the most one picture can hold.');
+  else if (items.length > room) say('warn', `Only room for ${room} more. The first ${room} will be added.`);
+  else if (items.length) {
+    const blank = items.filter((it) => !it.answer).length;
+    if (blank) say('warn', `${items.length} found. ${blank} ${blank === 1 ? 'has' : 'have'} no answer yet; you can add ${blank === 1 ? 'it' : 'them'} after.`);
+    else say('ok', `${items.length} question${items.length === 1 ? '' : 's'} found`);
+  }
+  const go = $('#pasteGo');
+  go.disabled = !(columns && n > 0);
+  go.textContent = n > 0 && columns ? `Add ${n} question${n === 1 ? '' : 's'}` : 'Add questions';
+  $('#pasteCard .draft-actions').scrollIntoView({ block: 'nearest' });
+  return { items: items.slice(0, n), ok: columns && n > 0 };
+}
+function closePaste(focus) {
+  $('#pasteCard').hidden = true;
+  $('#pasteToggle').setAttribute('aria-expanded', 'false');
+  if (focus) $('#pasteToggle').focus();
+}
+$('#pasteToggle').addEventListener('click', () => {
+  const card = $('#pasteCard');
+  if (!card.hidden) return closePaste();
+  $('#draftCard').hidden = true;
+  $('#draftToggle').setAttribute('aria-expanded', 'false');
+  card.hidden = false;
+  $('#pasteToggle').setAttribute('aria-expanded', 'true');
+  renderPaste();
+  $('#pasteBox').focus();
+});
+$('#pasteCancel').addEventListener('click', () => closePaste(true));
+$('#pasteBox').addEventListener('input', renderPaste);
+$('#pasteCard').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const { items, ok } = renderPaste();
+  if (!ok) return;
+  state.questions = state.questions.filter((q) => q.text.trim() || q.answer.trim());
+  items.forEach((it) => state.questions.push(newQuestion({
+    text: it.text,
+    answer: it.answer,
+    alts: [it.alts[0] || '', it.alts[1] || ''],
+    showAlts: it.alts.length > 0,
+  })));
+  $('#pasteBox').value = '';
+  closePaste();
+  invalidate();
+  renderQuestions();
+  save();
+});
+
+// ------------------------------------------------------------ step 3 --
+function ensurePuzzle() {
+  if (rt.puzzle) return rt.puzzle;
+  ensureRegions();
+  rt.puzzle = MP.buildPuzzle({ grid: rt.grid, regions: rt.regions, questions: qInput(), title: 'x', instructions: 'x' });
+  rt.revealAt = [];
+  return rt.puzzle;
+}
+function practiceValues() {
+  const p = ensurePuzzle();
+  return MP.revealGrid(p, state.questions.map((_, i) => state.practice[i] || ''));
+}
+function renderPractice() {
+  ensurePuzzle();
+  $('#plist').innerHTML = state.questions.map((q, i) => `
+    <li class="p" data-i="${i}">
+      <span class="q-num" aria-hidden="true">${i + 1}</span>
+      <span class="p-q">${esc(q.text)}</span>
+      <div class="p-ans">
+        <input class="input" aria-label="Your answer to question ${i + 1}" value="${esc(state.practice[i] || '')}" autocomplete="off" spellcheck="false">
+        <span class="status" aria-live="polite"></span>
+      </div>
+    </li>`).join('');
+  state.questions.forEach((_, i) => setStatus(i, true));
+  updateSummary();
+}
+function setStatus(i, settled) {
+  const li = $(`.p[data-i="${i}"]`);
+  const val = state.practice[i] || '';
+  const right = MP.unlockKey(rt.puzzle, i, val) != null;
+  const el = li.querySelector('.status');
+  if (!val.trim()) { el.className = 'status'; el.innerHTML = ''; return right; }
+  if (right) { el.className = 'status ok'; el.innerHTML = icon('check') + 'Right'; }
+  else if (settled) { el.className = 'status bad'; el.innerHTML = icon('x') + 'Try again'; }
+  else { el.className = 'status'; el.innerHTML = ''; }
+  return right;
+}
+function updateSummary() {
+  const right = state.questions.filter((_, i) => MP.unlockKey(rt.puzzle, i, state.practice[i] || '') != null).length;
+  const g = rt.grid;
+  $('#psummary').innerHTML = `<strong>${right} of ${state.questions.length} right</strong> · ${g.width} × ${g.height} picture · ${g.palette.length} colors`;
+}
+const plist = $('#plist');
+plist.addEventListener('input', (e) => {
+  const li = e.target.closest('.p');
+  if (!li) return;
+  const i = +li.dataset.i;
+  const was = MP.unlockKey(rt.puzzle, i, state.practice[i] || '') != null;
+  state.practice[i] = e.target.value;
+  const now = setStatus(i, false);
+  if (now && !was) rt.revealAt[i] = performance.now();
+  clearTimeout(rt['pt' + i]);
+  rt['pt' + i] = setTimeout(() => setStatus(i, true), 700);
+  updateSummary();
+  draw();
+  save();
+});
+plist.addEventListener('focusout', (e) => { const li = e.target.closest('.p'); if (li) setStatus(+li.dataset.i, true); });
+$('#pclear').addEventListener('click', () => { state.practice = []; renderPractice(); draw(); save(); });
+
+// ------------------------------------------------------------ step 4 --
+function fillDownload() {
+  $('#title').value = state.title;
+  $('#instr').value = state.instructions;
+  $('#stdLine').value = state.standardsLine;
+}
+[['title', 'title'], ['instr', 'instructions'], ['stdLine', 'standardsLine']].forEach(([id, k]) =>
+  $('#' + id).addEventListener('input', (e) => { state[k] = e.target.value; save(); }));
+function loadExcel() {
+  if (window.ExcelJS) return Promise.resolve(window.ExcelJS);
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = EXCELJS.src;
+    s.integrity = EXCELJS.integrity;
+    s.crossOrigin = 'anonymous';
+    s.onload = () => (window.ExcelJS ? res(window.ExcelJS) : rej(new Error('ExcelJS missing')));
+    s.onerror = () => rej(new Error('offline'));
+    document.head.appendChild(s);
+  });
+}
+function fileName(title) {
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  return (slug || 'mystery-picture') + '.xlsx';
+}
+$('#download').addEventListener('click', async () => {
+  const btn = $('#download');
+  const status = $('#dlStatus');
+  btn.disabled = true;
+  status.className = 'dl-status';
+  status.textContent = 'Building your sheet…';
+  try {
+    const ExcelJS = await loadExcel();
+    const p = ensurePuzzle();
+    const title = state.title.trim() || 'Mystery Picture';
+    const instr = (state.instructions.trim() || DEFAULT_INSTR) + (state.standardsLine.trim() ? '  ·  ' + state.standardsLine.trim() : '');
+    p.title = title;
+    p.instructions = instr;
+    const buf = await MP.buildWorkbook(ExcelJS, p).xlsx.writeBuffer();
+    const url = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName(title);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    status.className = 'dl-status ok';
+    status.innerHTML = icon('check') + `<span>Downloaded <b>${esc(a.download)}</b>. Now follow the 3 steps below.</span>`;
+    $('.howto').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'end' });
+  } catch (e) {
+    status.className = 'dl-status bad';
+    status.innerHTML = icon('error') + '<span>' + (e.message === 'offline'
+      ? "Couldn't load the spreadsheet tool. Check your internet connection and try again."
+      : "Something went wrong building the file. Try again, and if it keeps happening, try another browser.") + '</span>';
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('#startOver').addEventListener('click', async () => {
+  if (!confirm('Start a new activity? This clears your picture and questions from this computer.')) return;
+  state = freshState();
+  try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+  rt.showAll = false;
+  rt.active = null;
+  syncControls();
+  await loadCurrentImage();
+  renderSamples();
+  renderAll();
+  save();
+});
+
+// ------------------------------------------------------------ boot --
+function syncControls() {
+  $$('#detail input').forEach((r) => { r.checked = +r.value === state.detail; });
+  $('#colors').value = state.colors;
+  $('#colorsOut').textContent = state.colors;
+  $$('#viewToggle input').forEach((r) => { r.checked = r.value === state.view; });
+  Object.entries(dFields).forEach(([id, k]) => { $('#' + id).value = state.draft[k]; });
+}
+(async function boot() {
+  syncControls();
+  renderSamples();
+  try {
+    await loadCurrentImage();
+  } catch (e) {
+    state.image = freshState().image;
+    await loadCurrentImage();
+  }
+  if (state.step > 2 && !canReach(state.step)) state.step = 2;
+  if (state.step >= 3) ensurePuzzle();
+  renderAll();
+  save();
+})();
+})();
+</script>
+</body>
+</html>

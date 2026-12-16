@@ -1,0 +1,9 @@
+node_modules/
+.dev.vars
+tests/out/
+.DS_Store
+.impeccable/config.local.json
+.claude/settings.local.json
+dist/
+.wrangler/
+.impeccable/hook.cache.json
